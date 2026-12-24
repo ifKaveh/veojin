@@ -9,32 +9,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Godot
-        run: |
-          U=https://github.com/godotengine/godot/releases/download/4.3-stable
-          wget -q $U/Godot_v4.3-stable_linux.x86_64.zip $U/Godot_v4.3-stable_export_templates.tpz
-          unzip -q Godot_v4.3-stable_linux.x86_64.zip && sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
-          T=$HOME/.local/share/godot/export_templates/4.3.stable
-          mkdir -p $T ~/.config/godot
-          unzip -q -j Godot_v4.3-stable_export_templates.tpz -d $T
-          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.3.tres
       - name: Build from ZIP
         env:
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /tmp/veojin.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: veojin
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > /tmp/veojin.keystore
           unzip -q VEOJIN.zip -d /tmp/game
           cd /tmp/game
-          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name=.*/version\/name=\"1.${{ github.run_number }}\"/" export_presets.cfg
-          godot --headless --import
-          godot --headless --quit-after 200 -- --smoke 2>&1 | tee log.txt
-          ! grep -E "SCRIPT ERROR|Parse Error" log.txt
-          godot --headless --export-release Android "$GITHUB_WORKSPACE/veojin.apk"
-          test -s "$GITHUB_WORKSPACE/veojin.apk"
+          bash build.sh ${{ github.run_number }} "$GITHUB_WORKSPACE/veojin.apk"
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ github.run_number }}" veojin.apk --title "veojin 1.${{ github.run_number }}" --notes "APK"
+        run: gh release create "v${{ github.run_number }}" veojin.apk --title "veojin 2.${{ github.run_number }}" --notes "APK"
